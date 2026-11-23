@@ -9,10 +9,25 @@
   var S = window.VD.lookSelectors['26.2'];
 
   // ---- helpers -------------------------------------------------------------
+  // Splits a selector list at its top-level commas (not those inside () [] or quotes).
+  function splitTop(list) {
+    var parts = [], depth = 0, q = '', start = 0;
+    for (var i = 0; i < list.length; i++) {
+      var ch = list[i];
+      if (q) { if (ch === '\\') i++; else if (ch === q) q = ''; continue; }
+      if (ch === '"' || ch === "'") q = ch;
+      else if (ch === '\\') i++;
+      else if (ch === '(' || ch === '[') depth++;
+      else if (ch === ')' || ch === ']') depth--;
+      else if (ch === ',' && !depth) { parts.push(list.slice(start, i)); start = i + 1; }
+    }
+    parts.push(list.slice(start));
+    return parts;
+  }
   // rule('#X', ' .a, .b', 'color:red') -> 'body #X .a, body #X .b { color:red }'
   // A part starting with '&' is joined to the selector itself: '&.c .a' -> 'body #X.c .a'.
   function rule(sel, sub, decls) {
-    var list = (sub || '').split(',').map(function (s) {
+    var list = splitTop(sub || '').map(function (s) {
       s = s.trim();
       return 'body ' + sel + (s ? (s.charAt(0) === '&' ? s.slice(1) : /^[:\[]/.test(s) ? s : ' ' + s) : '');
     });
@@ -20,7 +35,7 @@
   }
   function within(sub) { // prefix each part of a comma list with a parent selector
     return function (parent) {
-      return sub.split(',').map(function (s) { return parent + ' ' + s.trim(); }).join(', ');
+      return splitTop(sub).map(function (s) { return parent + ' ' + s.trim(); }).join(', ');
     };
   }
   function p(key, label, kind, def) { return { key: key, label: label, kind: kind, default: def }; }
@@ -129,9 +144,15 @@
       { key: 'iconPosition', label: 'Icon position', kind: 'select', options: ['end', 'start'], default: '', section: 'icon' }
     ];
   }
+  // Single quotes inside, and only the characters a quoted data URI needs escaped: same image, a third of the size.
   function svg(name, color) {
-    return 'url("data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="' +
-      color + '" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + ICONS[name] + '</svg>') + '")';
+    var src = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="' + color +
+      '" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + ICONS[name] + '</svg>').replace(/"/g, "'");
+    return 'url("data:image/svg+xml,' + src.replace(/[%#<>]/g, encodeURIComponent) + '")';
+  }
+  // A mask glyph: the URI is written once in a custom property and used by both mask properties.
+  function maskGlyph(name) {
+    return '--vd-fl-glyph:' + svg(name, '#000') + '; -webkit-mask:var(--vd-fl-glyph) center/contain no-repeat; mask:var(--vd-fl-glyph) center/contain no-repeat;';
   }
   // Puts the item's own icon button inside the field at the end and swaps its glyph for a smooth icon.
   // Resolved Icon section values: style, size, colour, hover background and side.
@@ -155,8 +176,7 @@
       rule(sel, button + ' .a-Icon, ' + button + ' .fa', 'display:none;');
     if (ic.name === 'none') return css + rule(sel, button + '::after', 'display:none;');
     return css +
-      rule(sel, button + '::after', 'content:""; display:block; inline-size:' + ic.size + 'px; block-size:' + ic.size + 'px; background:' + ic.color + '; -webkit-mask:' + svg(ic.name, '#000') +
-        ' center/contain no-repeat; mask:' + svg(ic.name, '#000') + ' center/contain no-repeat; transition:transform .2s, background-color .2s;') +
+      rule(sel, button + '::after', 'content:""; display:block; inline-size:' + ic.size + 'px; block-size:' + ic.size + 'px; background:' + ic.color + '; ' + maskGlyph(ic.name) + ' transition:transform .2s, background-color .2s;') +
       rule(sel, ':focus-within ' + button + '::after', 'background:' + (v.iconColor || v.accent) + ';');
   }
   // Date pickers also offer two arrow buttons that move the date one day back or forward.
@@ -181,7 +201,8 @@
     var radius = v.navShape === 'square' ? '0' : v.navShape === 'rounded' ? Math.round(box / 4) + 'px' : '999px';
     var day = v.stepArrows === 'on', after = function (list) { return list.split(', ').map(function (s) { return s + '::after'; }).join(', '); };
     var prev = '.a-DatePicker-previous' + (day ? ', .vd-fl-step-prev' : ''), next = '.a-DatePicker-next' + (day ? ', .vd-fl-step-next' : ''), nav = prev + ', ' + next;
-    var css = rule(sel, '.a-DatePicker-header', 'display:flex; align-items:center; justify-content:space-between; gap:8px;') +
+    var css = (day ? rule(sel, '', '--vd-fl-step:' + box + 'px;') : '') + // the required mark sits past the prev button
+      rule(sel, '.a-DatePicker-header', 'display:flex; align-items:center; justify-content:space-between; gap:8px;') +
       rule(sel, '.a-DatePicker-previous', 'order:0; margin:0;') +
       rule(sel, '.a-DatePicker-selectors', 'order:1; flex:1 1 auto; display:flex; justify-content:center; align-items:center; gap:6px; text-align:center;') +
       rule(sel, '.a-DatePicker-next', 'order:2; margin:0;') +
@@ -189,8 +210,7 @@
         '; background:' + (v.navBg || 'transparent') + '; border:' + (v.navBorder ? '1px solid ' + v.navBorder : '0') + '; box-shadow:none; color:' + color + '; transition:background-color .2s, color .2s;') +
       rule(sel, '.a-DatePicker-previous:hover, .a-DatePicker-next:hover' + (day ? ', .vd-fl-step:hover' : ''), 'background:' + (v.navHoverBg || 'color-mix(in srgb, ' + color + ' 12%, transparent)') + ';' + (v.navHoverColor ? ' color:' + v.navHoverColor + ';' : ''));
     if (name === 'none') return css;
-    var glyph = 'content:""; display:block; inline-size:' + size + 'px; block-size:' + size + 'px; background:currentColor; -webkit-mask:' + svg(name, '#000') +
-      ' center/contain no-repeat; mask:' + svg(name, '#000') + ' center/contain no-repeat;';
+    var glyph = 'content:""; display:block; inline-size:' + size + 'px; block-size:' + size + 'px; background:currentColor; ' + maskGlyph(name);
     return css +
       rule(sel, '.a-DatePicker-header .a-Icon, .a-DatePicker-header .fa', 'display:none;') +
       (day ? rule(sel, '.vd-fl-step', 'font-size:0;') : '') +
@@ -533,7 +553,7 @@
   // The element that carries the look of each type ('' = the selected element itself).
   var SURFACE = { text: S.field.input, date: S.field.input, select: S.field.input, choice: S.field.optionLabel,
     'switch': S.field.switchTrack, button: '', display: S.field.display, region: '', classic: '', ir: '', ig: '', cards: S.cards.card, chart: '' };
-  function pseudo(sub, ps) { return sub ? sub.split(',').map(function (s) { return s.trim() + ps; }).join(', ') : ps; }
+  function pseudo(sub, ps) { return sub ? splitTop(sub).map(function (s) { return s.trim() + ps; }).join(', ') : ps; }
   function isSet(v) { return v !== '' && v != null; }
   function advancedCss(type) {
     var surf = SURFACE[type];

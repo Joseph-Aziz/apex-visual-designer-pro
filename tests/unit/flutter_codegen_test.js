@@ -89,7 +89,7 @@ assert.ok(!/!important\s*!important/.test(strong), 'no double !important');
 assert.ok(strong.includes('url("data:image/svg+xml,') || true, 'data urls untouched');
 assert.ok(/@keyframes vd-fl-ripple \{ to \{ transform: scale\(4\); opacity: 0; \} \}/.test(strong), 'base keyframes unchanged');
 const sel2 = G.generate(design([item('P201_L', 'NATIVE_POPUP_LOV', 'v1')])).css;
-assert.ok(/mask:url\("data:image\/svg\+xml,[^"]+"\) center\/contain no-repeat !important/.test(sel2), 'data url kept whole');
+assert.ok(/--vd-fl-glyph:url\("data:image\/svg\+xml,[^"]+"\) !important; -webkit-mask:var\(--vd-fl-glyph\) center\/contain no-repeat !important; mask:var\(--vd-fl-glyph\) center\/contain no-repeat !important/.test(sel2), 'data url kept whole');
 
 // a saved interactive report keeps its design after the report types split
 out = G.generate(design([{ key: 'region:9', kind: 'region', staticId: 'orders', component: 'ir', type: 'NATIVE_IR', variant: 'v2', values: { hideSearch: 'hide' } }]));
@@ -100,6 +100,39 @@ assert.ok(/display:none !important/.test(out.css), 'hide switch reaches the page
 const chart = { key: 'region:5', kind: 'region', staticId: 'C1', type: 'NATIVE_JET_CHART', variant: 'v1', values: {} };
 out = G.generate(design([chart]));
 assert.ok(!out.js.includes('#0f766e') && !out.css.includes('#C1'), 'old chart look generates nothing');
+
+// common-prefix factoring: the shared part of a joint selector is hoisted out of :is()
+{
+  const css1 = G.generate(design([item('P1_T', 'NATIVE_TEXT_FIELD', 'v2')])).css;
+  assert.ok(css1.includes('& :is(.apex_disabled :is(input.text_field,'), 'disabled prefix factored out');
+  assert.ok(!css1.includes(':is(.apex_disabled input.text_field'), 'disabled prefix not left inside :is()');
+  const css2 = G.generate(design([item('P1_A', 'NATIVE_TEXT_FIELD', 'v2'), item('P1_B', 'NATIVE_TEXT_FIELD', 'v2')])).css;
+  assert.ok(css2.includes('& :is(.apex_disabled :is(input.text_field,'), 'shared disabled rule factored');
+  assert.ok(!css2.includes(':is(.apex_disabled input.text_field'), 'shared disabled rule has no inner prefix');
+}
+
+// identical leading rules of consecutive different designs are written once
+{
+  const T = item('P1_T', 'NATIVE_TEXT_FIELD', 'v2'), N = item('P1_N', 'NATIVE_NUMBER_FIELD', 'v3'), S = item('P1_S', 'NATIVE_SELECT_LIST', 'v2');
+  const cssAll = G.generate(design([T, N, S])).css;
+  assert.ok(cssAll.includes('/* shared: P1_T, P1_N, P1_S */'), 'shared comment lists the run');
+  assert.ok(cssAll.includes('body :is(#P1_T_CONTAINER, #P1_N_CONTAINER, #P1_S_CONTAINER) {'), 'shared nest head');
+  const iShared = cssAll.indexOf('/* shared:');
+  const iT = cssAll.indexOf('/* text Outlined: P1_T */'), iN = cssAll.indexOf('/* text Soft: P1_N */'), iS = cssAll.indexOf('/* select Outlined: P1_S */');
+  assert.ok(iShared >= 0 && iT > iShared && iN > iT && iS > iN, 'per-design blocks follow the shared block');
+  assert.ok(cssAll.includes('body #P1_T_CONTAINER {') && cssAll.includes('body #P1_S_CONTAINER {'), 'per-design heads kept');
+  const rule = '& .t-Form-label { color:#49454f !important; font-size:13px !important; transition:color .2s !important; }';
+  assert.strictEqual(cssAll.split(rule).length - 1, 1, 'a rule the three designs share is written once');
+}
+
+// a button between two items never joins a shared run
+{
+  const b = { key: 'button:B', kind: 'button', name: 'B', staticId: 'b1', variant: 'v1', values: {} };
+  const T = item('P1_T', 'NATIVE_TEXT_FIELD', 'v2'), N = item('P1_N', 'NATIVE_NUMBER_FIELD', 'v3');
+  assert.ok(G.generate(design([T, N])).css.includes('/* shared: P1_T, P1_N */'), 'two adjacent items share');
+  const cssB = G.generate(design([T, b, N])).css;
+  assert.ok(!cssB.includes('/* shared:'), 'no shared run across a button');
+}
 
 console.log('flutter_codegen_test: all passed');
 
@@ -224,6 +257,19 @@ console.log('flutter_codegen_test nested rules: OK');
   if (on.js.indexOf('P4_D2"') >= 0 && on.js.indexOf('["P4_D1","P4_D2"]') >= 0) throw new Error('date arrows: P4_D2 listed');
   if (on.css.indexOf('.vd-fl-step') < 0) throw new Error('date arrows: CSS missing');
   if (on.stepJs !== G.stepJs(['P4_D1'])) throw new Error('date arrows: stepJs not returned');
+  // app styles for plain buttons (gap, transform) must not move or flip the glyph
+  if (!/\.vd-fl-step \{[^}]*gap: 0 !important[^}]*transform: none !important/.test(on.css)) throw new Error('date arrows: button base not !important');
+  if (on.css.indexOf('[dir="rtl"] .vd-fl-step { transform: scaleX(-1) !important; }') < 0) throw new Error('date arrows: rtl mirror not !important');
+  // the required floating-label corner mark moves past the prev button
+  if (on.css.indexOf('.t-Form-inputContainer:has(> .vd-fl-stepper) > .t-Form-itemRequired-marker::before { inset-inline-start: calc(var(--vd-fl-step, 32px) + 4px) !important; }') < 0) throw new Error('date arrows: required mark not moved');
   new Function(on.js); // parses
   console.log('ok date arrows');
 })();
+
+// disabled-state :has() keeps its comma list and the nested css stays balanced
+{
+  const dcss = G.generate(design([item('P1_T', 'NATIVE_TEXT_FIELD', 'v2', { disabledOpacity: 0.5 })])).css;
+  assert.ok(dcss.includes('&:has(:disabled, .apex_disabled) :is('), 'disabled :has() nested form');
+  assert.ok(dcss.indexOf(':has(:disabled, body') < 0 && dcss.indexOf(':has(:disabled, &') < 0, 'disabled :has() not split');
+  assert.strictEqual(dcss.split('(').length, dcss.split(')').length, 'balanced parentheses');
+}

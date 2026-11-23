@@ -99,6 +99,7 @@ assert.strictEqual(iconKeys('text', 'v1'), '', 'text has no icon section');
   assert.ok(css.includes('color:#ff0000') && css.includes('border-radius:0;') && css.includes('inline-size:22px'), 'arrow settings applied');
   assert.ok(/a-DatePicker-previous:dir\(rtl\)::after \{ transform:rotate\(-90deg\)/.test(css), 'rtl turns the glyph');
   assert.ok(/\.vd-fl-step-next::after \{[^}]*rotate\(-90deg\)/.test(css) && css.includes('.vd-fl-step { font-size:0; }'), 'day arrows styled too');
+  assert.ok(css.includes('body #P1_D_CONTAINER { --vd-fl-step:36px; }'), 'day arrow size shared with the required mark');
   assert.ok(!F.get('date', 'v2').css('#X', F.values(v, { navIcon: 'none' })).includes('a-DatePicker-previous::after'), 'none keeps APEX glyph');
 }
 assert.strictEqual(F.get('select', 'v1').params.find((p) => p.key === 'iconStyle').options.join(), 'chevron,caret,arrow,none');
@@ -109,12 +110,12 @@ assert.ok(ic.includes('inline-size:24px; block-size:24px'), 'icon size');
 assert.ok(/a-Button--popupLOV::after \{[^}]*background:#ff0000/.test(ic), 'icon colour');
 assert.ok(/a-Button--popupLOV:hover \{[^}]*background:#00ff00/.test(ic), 'icon hover background');
 assert.ok(/a-Button--popupLOV \{[^}]*inset-inline-start:/.test(ic), 'icon at the start');
-assert.ok(ic.includes(encodeURIComponent('M7 10h10l-5 6z')), 'caret shape');
+assert.ok(ic.includes("d='M7 10h10l-5 6z'"), 'caret shape');
 const none = sv.css('#X1', F.values(sv, { iconStyle: 'none' }));
 assert.ok(/a-Button--popupLOV::after \{[^}]*display:none/.test(none), 'icon hidden');
 assert.ok(/select \{[^}]*background-image:none/.test(none), 'native arrow hidden');
 const depVals = F.get('date', 'v1');
-assert.ok(depVals.css('#X1', F.values(depVals, { iconStyle: 'clock' })).includes(encodeURIComponent('M12 7v5l3 2')), 'clock shape');
+assert.ok(depVals.css('#X1', F.values(depVals, { iconStyle: 'clock' })).includes("d='M12 7v5l3 2'"), 'clock shape');
 
 // cleanParam rejects injection
 assert.strictEqual(F.cleanParam({ kind: 'color' }, 'red;}</style>'), null);
@@ -324,6 +325,9 @@ bad([{ key: 'm', label: 'M', kind: 'select', options: ['a'], default: 'a' }, { k
   });
   const t = F.forType('text')[0], b = F.forType('button')[0];
   assert.ok(t.css('#X', F.values(t, { disabledOpacity: 0.5 })).includes('.apex_disabled'), 'disabled targets apex_disabled');
+  const dcss = t.css('#X', F.values(t, { disabledOpacity: 0.5 }));
+  assert.ok(dcss.includes(':has(:disabled, .apex_disabled)'), 'disabled :has() keeps its comma list intact');
+  assert.ok(dcss.indexOf(':has(:disabled, body') < 0, 'disabled :has() list is not split at its inner comma');
   assert.ok(b.css('#X', F.values(b, { disabledBg: '#333333' })).includes(':disabled'), 'button disabled targets :disabled');
   assert.ok(t.css('#X', F.values(t, { readonlyBg: '#444444' })).includes('[readonly]'), 'read-only targets [readonly]');
   assert.ok(t.css('#X', F.values(t, { errorColor: '#666666' })).includes('.apex-page-item-error'), 'error targets the error class');

@@ -41,17 +41,22 @@
   // Date pickers with "Previous and next day arrows": a button on each side of the picker moves
   // the date one day. Running it again (the editor preview does) removes the arrows of items no
   // longer listed and adds the missing ones, so it never doubles them.
-  var STEP_CSS =
-    '/* vd-flutter date arrows */\n' +
-    '.vd-fl-stepper { display: grid !important; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 4px; }\n' +
+  // Every declaration is !important: page and app styles for plain buttons (gap, padding, borders,
+  // hover transforms) would otherwise push the glyph off centre or flip it. The look's own rules
+  // are more specific, so they still win. The button size comes from --vd-fl-step (the look sets it).
+  // A required floating-label item draws a corner mark at the field's start; the prev button now
+  // stands there, so the mark moves past it to the field's own corner.
+  var STEP_CSS = '/* vd-flutter date arrows */\n' + important(
+    '.vd-fl-stepper { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 4px; }\n' +
     '.vd-fl-stepper > * { grid-row: 1; }\n' +
     '.vd-fl-stepper > .vd-fl-step-prev { grid-column: 1; }\n' +
     '.vd-fl-stepper > a-date-picker, .vd-fl-stepper > .apex-item-datepicker { grid-column: 2; position: relative; min-width: 0; width: 100%; }\n' +
     '.vd-fl-stepper > .vd-fl-step-next { grid-column: 3; }\n' +
-    '.vd-fl-step { flex: none; inline-size: 32px; block-size: 32px; padding: 0; border: 0; border-radius: 999px; background: transparent; color: inherit; cursor: pointer; font-size: 20px; line-height: 1; }\n' +
+    '.vd-fl-step { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 0; inline-size: var(--vd-fl-step, 32px); block-size: var(--vd-fl-step, 32px); min-inline-size: 0; padding: 0; margin: 0; border: 0; border-radius: 999px; background: transparent; box-shadow: none; color: inherit; cursor: pointer; font-family: inherit; font-size: 20px; line-height: 1; transform: none; }\n' +
     '.vd-fl-step:hover { background: color-mix(in srgb, currentColor 12%, transparent); }\n' +
     '.vd-fl-step:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }\n' +
-    '[dir="rtl"] .vd-fl-step { transform: scaleX(-1); }\n';
+    '[dir="rtl"] .vd-fl-step { transform: scaleX(-1); }\n' +
+    '.t-Form-inputContainer:has(> .vd-fl-stepper) > .t-Form-itemRequired-marker::before { inset-inline-start: calc(var(--vd-fl-step, 32px) + 4px); }\n');
   function stepJs(names) {
     return '(function () {\n' +
       '  var names = ' + JSON.stringify(names) + ', A = window.apex;\n' +
@@ -160,7 +165,9 @@
     return css.replace(/([^{};/]+)\{/g, function (m, head) {
       var parts = head.trim().split(/\s*,\s*/), lead = 'body ' + TOKEN + ' ';
       if (parts.length < 2 || !parts.every(function (p) { return p.indexOf(lead) === 0 && p.indexOf(TOKEN, lead.length) < 0 && p.indexOf('::') < 0; })) return m;
-      return head.match(/^\s*/)[0] + 'body ' + group + ' :is(' + parts.map(function (p) { return p.slice(lead.length); }).join(', ') + ') {';
+      var rest = parts.map(function (p) { return p.slice(lead.length); }), joint = jointOf(rest);
+      if (!rest.every(function (r) { return r.length > joint.length; })) joint = '';
+      return head.match(/^\s*/)[0] + 'body ' + group + ' ' + (joint ? ':is(' + joint + ':is(' + rest.map(function (r) { return r.slice(joint.length); }).join(', ') + '))' : ':is(' + rest.join(', ') + ')') + ' {';
     }).split(TOKEN).join(group);
   }
 
@@ -193,6 +200,41 @@
     return css.length;
   }
 
+  // The longest common start of all parts that ends with a space outside brackets and quotes, or ''.
+  function jointOf(parts) {
+    var n = 0, first = parts[0];
+    if (parts.some(function (p) { return p.indexOf('\\') >= 0; })) return '';
+    while (n < first.length && parts.every(function (p) { return p[n] === first[n]; })) n++;
+    var cut = 0, depth = 0, q = '';
+    for (var i = 0; i < n; i++) {
+      var ch = first[i];
+      if (q) { if (ch === '\\') i++; else if (ch === q) q = ''; continue; }
+      if (ch === '"' || ch === "'") q = ch;
+      else if (ch === '\\') i++;
+      else if (ch === '(' || ch === '[') depth++;
+      else if (ch === ')' || ch === ']') depth--;
+      else if (!depth && /\s/.test(ch) && !/\s/.test(first[i + 1] || '')) cut = i + 1;
+    }
+    // A remainder that starts with a combinator would not stand alone inside :is().
+    if (parts.some(function (p) { return /^[>+~]/.test(p.slice(cut).trim()); })) return '';
+    return first.slice(0, cut);
+  }
+
+  // The index of the first whitespace outside brackets and quotes in s.
+  function firstTopSpace(s) {
+    var depth = 0, q = '';
+    for (var i = 0; i < s.length; i++) {
+      var ch = s[i];
+      if (q) { if (ch === '\\') i++; else if (ch === q) q = ''; continue; }
+      if (ch === '"' || ch === "'") q = ch;
+      else if (ch === '\\') i++;
+      else if (ch === '(' || ch === '[') depth++;
+      else if (ch === ')' || ch === ']') depth--;
+      else if (!depth && /\s/.test(ch)) return i;
+    }
+    return s.length;
+  }
+
   // The nested selector for a rule head whose parts all start with lead, or null.
   // "body S a, body S b" gives "& :is(a, b)"; "body S:focus-within a" gives "&:focus-within a".
   function relative(head, lead) {
@@ -206,14 +248,41 @@
       rest.push(r);
     }
     if (rest.length > 1) {
-      // Parts that only differ after the same joint ("" or ":focus-within ") share one :is().
-      var joint = /^(\s+|[^\s]+\s+)/.exec(rest[0]);
-      joint = joint && joint[0];
-      if (joint && rest.every(function (r) { return r.indexOf(joint) === 0 && r.length > joint.length && r.indexOf('::') < 0; })) {
-        return '&' + joint.replace(/\s+$/, ' ') + ':is(' + rest.map(function (r) { return r.slice(joint.length); }).join(', ') + ')';
+      // Parts that only differ after the same joint (" ", ":focus-within ", " .apex_disabled ") share
+      // one :is(). The joint is their longest common start that ends at a top-level space, so
+      // "J :is(a, b)" has the specificity of "J a, J b" and keeps the joint inside the component.
+      var joint = jointOf(rest);
+      if (joint && rest.every(function (r) { return r.length > joint.length && r.indexOf('::') < 0; })) {
+        // The joint's first compound (":focus-within" or none) stays on the component; the rest of it
+        // goes inside an outer :is() so it can still match the component or an ancestor, as before
+        // factoring: "& :is(.apex_disabled :is(a, b))" matches like "& :is(.apex_disabled a, .apex_disabled b)".
+        var ws = firstTopSpace(joint), m = [joint, joint.slice(0, ws), joint.slice(ws).replace(/^\s+/, '')], tail = m[2].replace(/\s+$/, ' ');
+        var list = ':is(' + rest.map(function (r) { return r.slice(joint.length); }).join(', ') + ')';
+        return '&' + m[1] + ' ' + (tail ? ':is(' + tail + list + ')' : list);
       }
     }
     return rest.map(function (r) { return '&' + r.replace(/^\s+/, ' '); }).join(', ');
+  }
+
+  // The plain rules a design starts with, as { text, end }: up to the first comment, at-rule, nested
+  // block or rule that reads a design variable (only that design's components set it).
+  function leadingRules(css) {
+    var list = [], i = 0;
+    while (i < css.length) {
+      i += /^\s*/.exec(css.slice(i))[0].length;
+      var open = css.indexOf('{', i);
+      if (i >= css.length || open < 0 || css.charAt(i) === '@' || css.indexOf('/*', i) === i) break;
+      var end = blockEnd(css, open), text = css.slice(i, end);
+      if (text.slice(text.indexOf('{') + 1, -1).indexOf('{') >= 0 || text.indexOf('var(--vd-') >= 0 || text.indexOf('/*') >= 0) break;
+      list.push({ text: text.trim(), end: end });
+      i = end;
+    }
+    return list;
+  }
+  function commonRules(a, b) {
+    var n = 0;
+    while (n < a.length && n < b.length && a[n].text === b[n].text) n++;
+    return a.slice(0, n);
   }
 
   // Writes a design's rules under its component selector once, with CSS nesting:
@@ -309,7 +378,8 @@
       if (!variant || !sel) return;
       var vals = V.values(variant, c.values);
       var gk = type + '|' + c.variant + '|' + JSON.stringify(vals);
-      if (!groups[gk]) { groups[gk] = { type: type, variant: variant, vals: vals, sels: [], names: [] }; order.push(gk); }
+      if (!groups[gk]) { groups[gk] = { type: type, variant: variant, vals: vals, sels: [], names: [], item: true }; order.push(gk); }
+      groups[gk].item = groups[gk].item && c.kind === 'item';
       groups[gk].sels.push(sel);
       groups[gk].names.push((c.name || c.staticId).replace(/\*\//g, ''));
       var font = V.googleFont(vals.fontFamily || variant.font);
@@ -328,7 +398,7 @@
       if (!byDesign[dk]) { byDesign[dk] = []; designOrder.push(dk); }
       byDesign[dk].push(gk);
     });
-    var done = {};
+    var done = {}, blocks = [];
     designOrder.forEach(function (dk) {
       var rest = byDesign[dk];
       while (rest.length > 1) {
@@ -341,21 +411,42 @@
     function emit(first, v, fits) {
       var sels = [], names = [], sets = '';
       var b = v.build(fits.map(function (gk) { return groups[gk].vals; }));
+      var item = true;
       fits.forEach(function (gk) {
         var g = groups[gk];
-        sels = sels.concat(g.sels); names = names.concat(g.names);
+        sels = sels.concat(g.sels); names = names.concat(g.names); item = item && g.item;
         sets += g.sels.join(', ') + ' { ' + b.decls(g.vals) + '; }\n';
         done[gk] = true;
       });
-      css += '/* ' + first.type + ' ' + first.variant.label + ': ' + names.join(', ') + ' */\n' +
-        nest(important(sets + shared(b.css, sels)), groupOf(sels));
+      blocks.push({ title: first.type + ' ' + first.variant.label, sels: sels, names: names, sets: sets, css: b.css, item: item });
     }
     order.forEach(function (gk) {
       if (done[gk]) return;
       var g = groups[gk];
-      css += '/* ' + g.type + ' ' + g.variant.label + ': ' + g.names.join(', ') + ' */\n' +
-        nest(important(shared(g.variant.css(TOKEN, g.vals), g.sels)), groupOf(g.sels));
+      blocks.push({ title: g.type + ' ' + g.variant.label, sels: g.sels, names: g.names, sets: '', css: g.variant.css(TOKEN, g.vals), item: g.item });
     });
+    // Consecutive item blocks that start with the same rules (the field base every input design
+    // writes first) write those rules once for all their components. Items never hold one another,
+    // so a moved rule still reaches only its own components, and still before their other rules.
+    for (var bi = 0; bi < blocks.length;) {
+      var run = [blocks[bi]], head = leadingRules(blocks[bi].css);
+      for (var bj = bi + 1; blocks[bi].item && bj < blocks.length && blocks[bj].item; bj++) {
+        var h = commonRules(head, leadingRules(blocks[bj].css));
+        if (!h.length) break;
+        head = h; run.push(blocks[bj]);
+      }
+      if (run.length > 1) {
+        var all = [], names = [];
+        run.forEach(function (b) { all = all.concat(b.sels); names = names.concat(b.names); });
+        css += '/* shared: ' + names.join(', ') + ' */\n' +
+          nest(important(shared(head.map(function (r) { return r.text; }).join('\n') + '\n', all)), groupOf(all));
+      }
+      run.forEach(function (b) {
+        var rest = run.length > 1 ? b.css.slice(leadingRules(b.css)[head.length - 1].end) : b.css;
+        css += '/* ' + b.title + ': ' + b.names.join(', ') + ' */\n' + nest(important(b.sets + shared(rest, b.sels)), groupOf(b.sels));
+      });
+      bi += run.length;
+    }
     // The chart runtime is loaded from the plug-in files, never pasted into the page: the page
     // import takes at most 32,767 characters of page JavaScript.
     var runtime = applies ? [
