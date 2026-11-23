@@ -3,3 +3,4 @@ node_modules/
 dist/
 tests/browser/out/
 shabab-primary.cmd
+tests/browser/fixtures/host-css/
