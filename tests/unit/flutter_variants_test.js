@@ -371,3 +371,39 @@ console.log('flutter_variants_test: all passed');
   assert.ok(keys('date', 'v3').includes('radius'), 'date Soft keeps radius for the calendar popup');
   console.log('unused field settings hidden: ok');
 }
+
+// a disabled or failed checked switch or selected choice keeps the user's state colours: those rules must strictly outrank every checked rule
+{
+  const splitTop = (str) => { const out = []; let d = 0, cur = ''; for (const c of str) { if (c === '(' || c === '[') d++; if (c === ')' || c === ']') d--; if (c === ',' && d === 0) { out.push(cur); cur = ''; } else cur += c; } out.push(cur); return out.map((x) => x.trim()).filter(Boolean); };
+  const cmp = (a, b) => { for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i] - b[i]; return 0; };
+  const spec = (sel) => {
+    let s = [0, 0, 0], i = 0;
+    const add = (t) => { for (let k = 0; k < 3; k++) s[k] += t[k]; };
+    const maxOf = (args) => args.map(spec).reduce((m, x) => (cmp(x, m) > 0 ? x : m), [0, 0, 0]);
+    while (i < sel.length) {
+      const c = sel[i];
+      if (c === '#') { s[0]++; i++; while (/[\w-]/.test(sel[i] || '')) i++; }
+      else if (c === '.') { s[1]++; i++; while (/[\w-]/.test(sel[i] || '')) i++; }
+      else if (c === '[') { s[1]++; let d = 0; do { if (sel[i] === '[') d++; if (sel[i] === ']') d--; i++; } while (d > 0 && i < sel.length); }
+      else if (c === ':') {
+        const pe = sel[i + 1] === ':'; i += pe ? 2 : 1; let n = ''; while (/[\w-]/.test(sel[i] || '')) n += sel[i++];
+        if (sel[i] === '(') { let d = 0, st = i; do { if (sel[i] === '(') d++; if (sel[i] === ')') d--; i++; } while (d > 0 && i < sel.length); const arg = sel.slice(st + 1, i - 1);
+          if (/^(is|has|not|matches)$/.test(n)) add(maxOf(splitTop(arg))); else if (n === 'where') { /* zero */ } else s[1]++; }
+        else if (pe) s[2]++; else s[1]++;
+      }
+      else if (/[\w*]/.test(c)) { let n = ''; while (/[\w-]/.test(sel[i] || '')) n += sel[i++]; if (n !== '*') s[2]++; if (c === '*') i++; }
+      else i++;
+    }
+    return s;
+  };
+  const rules = (css) => css.split('\n').map((r) => r.trim()).filter(Boolean).map((r) => { const j = r.indexOf('{'); return { sels: j > 0 ? splitTop(r.slice(0, j)) : [], decl: r.slice(j) }; });
+  ['choice', 'switch'].forEach((type) => F.forType(type).forEach((l) => {
+    const css = l.css('#X', F.values(l, { disabledBg: '#dddddd', errorColor: '#cc0000' }));
+    const all = rules(css);
+    const checked = [].concat(...all.map((r) => r.sels.filter((x) => x.includes('input:checked') && !x.includes(':disabled') && !x.includes('apex-page-item-error'))));
+    const mine = [].concat(...all.filter((r) => r.decl.includes('#dddddd') || r.decl.includes('#cc0000')).map((r) => r.sels.filter((x) => x.includes(':disabled') || x.includes('apex-page-item-error'))));
+    assert.ok(mine.length, type + l.id + ' has state rules');
+    mine.forEach((m) => checked.forEach((c) => assert.ok(cmp(spec(m), spec(c)) > 0, type + l.id + ': ' + m + ' must outrank ' + c)));
+  }));
+  console.log('PASS disabled and error outrank checked');
+}

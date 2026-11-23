@@ -602,10 +602,14 @@
   ];
   stateParams[0].min = 0; stateParams[0].max = 1;
   function statesOf(type) { return stateParams.filter(function (prm) { return STATE_TYPES[prm.state].indexOf(type) >= 0; }); }
+  var CHECKED = { choice: ':is(.apex-item-radio, .apex-item-checkbox) .apex-item-option input:checked + label', 'switch': '.a-Switch input:checked + .a-Switch-toggle' };
   function stateCss(type) {
     var surf = SURFACE[type];
     // Items: the container holds the disabled or failed input; a button is disabled itself.
-    var on = function (has) { return surf && type !== 'button' ? within(surf)(':has(' + has + ')') : pseudo(surf, ':is(' + has + ')'); };
+    // A selected item's rule (input:checked + surface) is more specific than the surface, so the disabled
+    // and error rules name that form too: :is() takes the higher specificity and still matches the same element.
+    var won = CHECKED[type] ? ':is(' + surf + ', ' + CHECKED[type] + ')' : surf;
+    var on = function (has) { return surf && type !== 'button' ? within(won)(':has(' + has + ')') : pseudo(surf, ':is(' + has + ')'); };
     return function (sel, v) {
       var css = '', d = '';
       if (isSet(v.disabledOpacity)) d += 'opacity:' + v.disabledOpacity + ';';
