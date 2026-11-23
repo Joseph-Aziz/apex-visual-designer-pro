@@ -54,7 +54,7 @@ F.types.forEach((t) => F.forType(t).forEach((v) => {
   css.split('}').map((r) => r.trim()).filter(Boolean).forEach((rule) => {
     const sel = rule.split('{')[0];
     if (sel.trim().startsWith('@')) return;
-    sel.split(',').forEach((s) => assert.ok(s.trim().startsWith('body #X1'), t + v.id + ' unscoped: ' + s));
+    sel.split(/,(?![^(]*\))/).forEach((s) => assert.ok(s.trim().startsWith('body #X1'), t + v.id + ' unscoped: ' + s));
   });
   assert.ok(!physical.test(css), t + v.id + ' uses physical left/right');
 }));
@@ -166,7 +166,7 @@ const adv = tv.css('#X1', F.values(tv, { shadow: 'lg', hoverBg: '#ff0000', focus
   'text-transform:uppercase', 'line-height:1.6', 'inline-size:100%', 'max-inline-size:480px', 'margin-block:8px',
   'text-align:center', 'transition:none', 'opacity:.9; cursor:pointer'].forEach((x) => assert.ok(adv.includes(x), 'advanced css has ' + x));
 adv.split('}').map((r) => r.trim()).filter(Boolean).forEach((r) =>
-  r.split('{')[0].split(',').forEach((s) => assert.ok(s.trim().startsWith('body #X1'), 'advanced unscoped: ' + s)));
+  r.split('{')[0].split(/,(?![^(]*\))/).forEach((s) => assert.ok(s.trim().startsWith('body #X1'), 'advanced unscoped: ' + s)));
 assert.ok(!physical.test(adv), 'advanced uses physical left/right');
 const bv = F.get('button', 'v1');
 assert.ok(bv.css('#B1', F.values(bv, { hoverBg: '#123456' })).includes('body #B1:hover'), 'button hover on the button itself');
@@ -330,6 +330,31 @@ bad([{ key: 'm', label: 'M', kind: 'select', options: ['a'], default: 'a' }, { k
   assert.ok(dcss.indexOf(':has(:disabled, body') < 0, 'disabled :has() list is not split at its inner comma');
   assert.ok(b.css('#X', F.values(b, { disabledBg: '#333333' })).includes(':disabled'), 'button disabled targets :disabled');
   assert.ok(t.css('#X', F.values(t, { readonlyBg: '#444444' })).includes('[readonly]'), 'read-only targets [readonly]');
+  ['text', 'date', 'select'].forEach((ty) => {
+    const rv = F.forType(ty)[0], ro = { text: 'text', date: 'datepicker', select: 'select' }[ty];
+    const rcss = rv.css('#X', F.values(rv, { readonlyBg: '#444444', readonlyText: '#555555' }));
+    const rule = rcss.split(String.fromCharCode(10)).filter((l) => l.includes('#444444'))[0] || '';
+    assert.ok(rule.includes('#X input[class*="-readonly"]'), ty + ' read-only rule targets input[class*="-readonly"]');
+    assert.ok(rule.includes('#555555'), ty + ' read-only text colour lands there');
+    assert.ok(rule.includes('[readonly]'), ty + ' keeps the [readonly] form');
+    assert.ok(window.VD.lookSelectors['26.2'].field.input.includes('input[class*="-readonly"]'), ty + ' surface includes the read-only input');
+  });
+  // read-only surface is one compound, not one selector per class
+  assert.strictEqual((window.VD.lookSelectors["26.2"].field.input.match(/-readonly/g) || []).length, 1, "one read-only compound");
+  assert.ok(window.VD.lookSelectors['26.2'].field.input.length - window.VD.lookSelectors['26.2'].field.editable.length < 40, 'read-only surface stays small');
+  // read-only background beats the hover background
+  {
+    const hv = t.css('#X', F.values(t, { hoverBg: '#111111', readonlyBg: '#444444' }));
+    const ln = hv.split(String.fromCharCode(10)).filter((l) => l.includes('#444444'))[0] || '';
+    assert.ok(/-readonly"]:hover/.test(ln), 'read-only rule also names :hover so it beats hover');
+    assert.ok(hv.indexOf(ln) > hv.indexOf('#111111'), 'read-only rule comes after hover rule');
+  }
+  // the inside-icon padding is not applied to read-only inputs (APEX renders no button there)
+  ['date', 'select'].forEach((ty) => F.forType(ty).forEach((vv) => {
+    const c = vv.css('#X', F.values(vv, { iconPosition: 'end' }));
+    c.split(String.fromCharCode(10)).filter((l) => /padding-inline-(start|end):/.test(l) && /input|select/.test(l)).forEach((l) =>
+      assert.ok(!/-readonly/.test(l), ty + vv.id + ' icon padding skips read-only inputs'));
+  }));
   assert.ok(t.css('#X', F.values(t, { errorColor: '#666666' })).includes('.apex-page-item-error'), 'error targets the error class');
   assert.strictEqual(F.cleanParam(t.params.filter((p) => p.key === 'disabledOpacity')[0], '1.5'), null, 'opacity above 1 rejected');
   const badS = (params) => assert.throws(() => window.VD.componentRegistry.registerVariant('display', { id: 'bad2', label: 'Bad', css: () => '', params }));

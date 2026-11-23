@@ -169,7 +169,7 @@
   function iconInside(sel, v, button, fallback) {
     var ic = iconOf(v, fallback);
     var css = rule(sel, '.apex-item-group, .t-Form-itemWrapper', 'position:relative;') +
-      rule(sel, S.field.input, 'padding-inline-' + ic.side + ':' + (v.padding + ic.size + 12) + 'px;') +
+      rule(sel, S.field.editable, 'padding-inline-' + ic.side + ':' + (v.padding + ic.size + 12) + 'px;') +
       rule(sel, button, 'position:absolute; inset-inline-' + ic.side + ':' + Math.max(4, v.padding - 6) + 'px; inset-block-start:50%; transform:translateY(-50%); z-index:1; inline-size:' + (ic.size + 14) +
         'px; block-size:' + (ic.size + 14) + 'px; padding:0; display:inline-flex; align-items:center; justify-content:center; border-radius:999px; background:transparent; border:0; box-shadow:none; transition:background-color .2s;') +
       rule(sel, button + ':hover', 'background:' + ic.hover + ';') +
@@ -618,7 +618,7 @@
       var r = '';
       if (isSet(v.readonlyBg)) r += 'background:' + v.readonlyBg + ';';
       if (isSet(v.readonlyText)) r += ' color:' + v.readonlyText + ';';
-      if (r) css += rule(sel, pseudo(surf, '[readonly]') + ', ' + F.display, r);
+      if (r) css += rule(sel, pseudo(surf, '[readonly]') + ', ' + F.readonly + ', ' + pseudo(F.readonly, ':hover') + ', ' + F.display, r);
       if (isSet(v.errorColor)) css += rule(sel, on('.apex-page-item-error') + ', ' + F.error, 'border-color:' + v.errorColor + '; color:' + v.errorColor + ';');
       return css;
     };

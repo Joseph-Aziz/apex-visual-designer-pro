@@ -31,6 +31,9 @@ const ITEM_STATES = ['N', 'R', 'D', 'DC', 'RO'];
 // APEX 26.2 adds .apex_disabled only to text, date, select and button elements; choice and switch get just the disabled attribute
 const NO_DC_TYPES = ['choice', 'switch'];
 const DIS_BG = '#dddddd';
+const RO_TYPES = ['text', 'date', 'select']; // the types with read-only settings (switch read-only is out of scope)
+const RO_BG = '#e8f0ff', RO_TEXT = '#aa0000';
+const rgbOf = (hex) => 'rgb(' + [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(', ') + ')';
 const MARKER = '<span class="t-Form-itemRequired-marker" aria-hidden="true"></span>';
 
 // ---- cases: one per type x look; each has one component per state
@@ -42,6 +45,7 @@ V.types.forEach((type) => V.forType(type).forEach((v) => {
   const comps = states.map((st) => {
     const values = {};
     if (type === 'date') values.stepArrows = 'on';
+    if (st === 'RO' && RO_TYPES.includes(type)) { values.readonlyBg = RO_BG; values.readonlyText = RO_TEXT; }
     if (st === 'D' || st === 'DC') { values.disabledOpacity = 0.5; values.disabledBg = DIS_BG; }
     const c = { key: type + v.id + st, kind: m.kind, type: m.apexType, variant: v.id, values };
     if (m.kind === 'item') c.name = 'P9_' + type.toUpperCase() + '_' + v.id.toUpperCase() + '_' + st;
@@ -89,7 +93,20 @@ function measure(args) {
       const t = it.itemId ? document.getElementById(it.itemId) : root;
       if (t) { t.classList.add('apex_disabled'); const cal = t.querySelector('.a-Button--calendar'); if (cal) cal.classList.add('apex_disabled'); } else { out[it.id] = { noItemEl: true }; return; }
     }
-    if (it.st === 'RO') inputs.forEach((e) => { if (e.tagName === 'INPUT' || e.tagName === 'TEXTAREA') e.readOnly = true; });
+    if (it.st === 'RO') inputs.forEach((e) => {
+      if (e.tagName === 'TEXTAREA') { e.readOnly = true; return; }
+      // only text-like controls: radios, checkboxes and switches keep their markup
+      if (e.tagName === 'INPUT' && !['text', 'number', 'password', 'search', ''].includes(e.getAttribute('type') || '')) return;
+      if (e.tagName !== 'INPUT' && e.tagName !== 'SELECT') return;
+      // APEX 26.2 renders Read Only: Always text, date and select items as a plain input: no readonly attribute, no a-date-picker
+      const kind = e.tagName === 'SELECT' ? 'select' : e.closest('a-date-picker, .apex-item-datepicker') ? 'datepicker' : 'text';
+      const inp = document.createElement('input');
+      inp.id = (e.closest('a-date-picker, .apex-item-datepicker') || e).id; inp.value = e.value || '';
+      inp.className = 'js-accessible-readonly apex-item-' + kind + '-readonly';
+      inp.setAttribute('aria-readonly', 'true');
+      const host = e.closest('a-date-picker, .apex-item-datepicker');
+      (host || e).replaceWith(inp);
+    });
     // the looks animate background-color; jump transitions to their end so we read the settled style
     document.getAnimations().forEach((a) => { try { a.finish(); } catch (e) { /* infinite animation */ } });
   });
@@ -185,7 +202,8 @@ async function render(page, group, dir, n) {
           if (!o || o.missing) return report(k + '/' + st + '/' + dir, [{ ok: false, detail: 'component not rendered' }]);
           o.boxes.forEach((b) => { const r = checks.noOverflow(b, o.wrap); if (!r.ok) list.push(r); });
           if (!list.length) list.push({ ok: true, detail: 'inside region' });
-          if (cs.type === 'date') list.push(o.prev && o.next && o.input ? checks.arrowCentred(o.prev, o.input, o.next) : { ok: false, detail: 'date step arrows missing (prev/next/input not all found)' });
+          if (cs.type === 'date' && st === 'RO') list.push(o.prev || o.next ? { ok: false, detail: 'read-only date should render no step arrows' } : { ok: true, detail: 'read-only date has no step arrows (as APEX)' });
+          else if (cs.type === 'date') list.push(o.prev && o.next && o.input ? checks.arrowCentred(o.prev, o.input, o.next) : { ok: false, detail: 'date step arrows missing (prev/next/input not all found)' });
           if (st === 'R' && o.markerNotDrawn) list.push({ ok: true, detail: 'NA marker: host theme draws no required marker for this markup' });
           else if (st === 'R') list.push(o.marker ? (o.prev ? checks.markerClear(o.marker, o.prev) : { ok: true, detail: 'marker present, no arrows to clear' }) : { ok: false, detail: 'required marker missing' });
           if (st === 'D' || st === 'DC') {
@@ -196,6 +214,10 @@ async function render(page, group, dir, n) {
             // types without disabled settings (display only) have nothing to check
             list.push(hasDis ? checks.disabledStyled(normal.surface, o.surface, look, (res['@bg'] || {})[look.disabledBg]) : { ok: true, detail: 'type has no disabled styling' });
             }
+          }
+          if (st === 'RO' && RO_TYPES.includes(cs.type)) {
+            if (!o.surface) list.push({ ok: false, detail: 'no styled surface element found to check' });
+            else list.push(o.surface.backgroundColor === rgbOf(RO_BG) && o.surface.color === rgbOf(RO_TEXT) ? { ok: true, detail: 'read-only background and text applied' } : { ok: false, detail: 'read-only style not applied: bg ' + o.surface.backgroundColor + ', colour ' + o.surface.color });
           }
           report(k + '/' + st + '/' + dir, list);
         });

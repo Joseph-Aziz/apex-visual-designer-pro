@@ -15,7 +15,10 @@
         wrap: '.t-Form-inputContainer',
         label: '.t-Form-label',
         floatingLabel: '.t-Form-fieldContainer--floatingLabel .t-Form-label',
-        input: 'input.text_field, input.apex-item-text, input.number_field, input.password, textarea, select, .apex-item-datepicker input, .a-DatePicker input',
+        // editable inputs, and the same surface for read-only items: APEX renders those as a plain input whose class ends in -readonly (apex-item-text-readonly, -datepicker-, -select-, -number-, -password-, -popup-lov-, -combobox-, -autocomplete-, js-accessible-readonly) and no readonly attribute
+        editable: 'input.text_field, input.apex-item-text, input.number_field, input.password, textarea, select, .apex-item-datepicker input, .a-DatePicker input',
+        readonly: 'input[class*="-readonly"]',
+        input: 'input.text_field, input.apex-item-text, input.number_field, input.password, textarea, select, .apex-item-datepicker input, .a-DatePicker input, input[class*="-readonly"]',
         icon: '.apex-item-icon, .a-Button--calendar, .a-Button--popupLOV',
         error: '.t-Form-error',
         help: '.t-Form-helpText',
