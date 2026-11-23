@@ -23,6 +23,8 @@ Date pickers and lists are the heavy ones, because of the icon and popup rules.
 
 **Open:** whether the page import limits inline CSS to 32,767 characters, as it does page JavaScript (found in 1.3.0). If it does, five or six designed date pickers or lists fill a page. This needs one save of an oversized design on a scratch page of a live instance. Until it is answered, the size guard (plan Task 13) should be treated as needed for CSS as well as JavaScript.
 
+**Answered 2026-11-23:** yes for CSS. APEX 26.2 renders at most 32,718 characters of inline CSS (32,719 fails with ORA-06502 in WWV_FLOW_CSS); page JavaScript renders at 32,767. The guard uses 32,700 for CSS and 32,767 for JavaScript.
+
 ## 2. Selectors for Combobox, Popup LOV, Textarea, Number Field and single Checkbox
 
 **Open.** Needs a page on APEX 26.2 that has one item of each type. For each item, check that the `field.input` selector in `plugin/files/js/look-selectors.js` matches the element the user types in, and that a design looks right.

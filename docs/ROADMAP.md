@@ -14,7 +14,6 @@ Last updated: 2026-11-18.
 ## Next
 
 - Run the 1.4.0 checklist (`tests/INSTALL_CHECKLIST.md`), including one manual row per member.
-- Settle whether the page import limits inline CSS to 32,767 characters, as it does page JavaScript (one oversized save on a scratch page).
 - Check the Combobox, Popup LOV, Textarea, Number Field and single Checkbox selectors on a real 26.2 page.
 - Decide what "Button Group" means; it was left out of 1.4.0.
 - Finish the 1.3.0 clean install checklist (`tests/INSTALL_CHECKLIST.md`). Not yet run: C4 (old chart looks converted), U1 (uninstall and reinstall), D5 (the database suites that write a scratch page and page 0), and M1 to M6 (Layout Board on tabs, dialogs, hidden items, conflicts and undo).

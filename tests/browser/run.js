@@ -427,7 +427,8 @@ async function main() {
       const after = (await calls(page)).length;
       assert(after === beforeSave, 'the editor sent a save request despite the size guard');
       const message = await frame.textContent('.fl-msg');
-      assert(message.indexOf('32,767') >= 0, 'the size guard message does not name the limit: ' + message);
+      // The fake server's oversize mode pads the page CSS, so the message names the CSS limit.
+      assert(message.indexOf('32,700') >= 0, 'the size guard message does not name the limit: ' + message);
       // The refusal explains the fix in a dialog; close it so the run can continue.
       await frame.waitForSelector('.vd-ask');
       const help = await frame.textContent('.vd-ask-message');

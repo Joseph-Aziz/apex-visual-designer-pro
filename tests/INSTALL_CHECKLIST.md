@@ -74,8 +74,8 @@ Run after importing 1.4.0 over 1.3.0, then again after a fresh install.
 | S11 | Saved designs lists the presets by family | Not run |
 | S12 | Export presets, then Import presets into another application: same styles; a clash is renamed | Not run |
 | S13 | Import a file with a bad value, an unknown family and an unknown design: each refused by name, nothing added | Not run |
-| S14 | Size guard: a page designed past 32,767 characters of CSS or JavaScript is refused and not touched | Not run |
-| S15 | Oversized inline CSS on a scratch page (outside the designer): does the import refuse it? Record the answer | Not run |
+| S14 | Size guard: a page designed past 32,700 characters of CSS or 32,767 of JavaScript is refused and not touched | Not run |
+| S15 | Oversized inline CSS on a scratch page (outside the designer): does the import refuse it? Record the answer | Answered 2026-11-23 on 26.2: it saves, but the page does not render past 32,718 characters (ORA-06502) |
 | K01 | Text Field: looks right, value submits, a validation error shows, a Dynamic Action refresh keeps the design | Not run |
 | K02 | Textarea: looks right, value submits, a validation error shows, a Dynamic Action refresh keeps the design | Not run |
 | K03 | Number Field: looks right, value submits, a validation error shows, a Dynamic Action refresh keeps the design | Not run |

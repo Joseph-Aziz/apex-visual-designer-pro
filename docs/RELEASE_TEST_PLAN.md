@@ -8,7 +8,7 @@ Where:
 - Never run `tests/browser/snapshot.js` (it overwrites design-handoff/). Never enter passwords; ask the user to sign in.
 - After a plug-in re-import, refresh the designer iframe cache (fetch each script with `cache:'reload'`, then reload) before testing.
 - Each Save to page, Layout Apply and Static ID set ends signed-in sessions; the user signs in again when asked.
-- Page CSS and JS are each capped at 32,767 characters, so test one component group at a time.
+- Page CSS is capped at 32,700 characters and page JS at 32,767, so test one component group at a time.
 
 General pass rule for every row: no misalignment, no console errors, generated CSS under the limit.
 
@@ -84,7 +84,7 @@ Representative looks per type: default plus Underline, Glass, Pill, Dashboard wh
 | D-19 | History: open the list, Restore an older saved version. | Versions listed; restored design appears in the designer and on the page after save |  |  |
 | D-20 | Presets: Save as preset (name it), open another page, use it from the gallery. Saved designs in the rail. | Preset appears beside built-ins on every page of the application as a draft; click copies design and settings; listed under Saved designs |  |  |
 | D-21 | Theme style: select a component after a pushed theme exists. | N/A unless a pushed theme already exists (Push is not tested on app 139) |  |  |
-| D-22 | Size meter: watch the size beside Save to page while adding designs. | Amber from 80%, red when over 32,767 |  |  |
+| D-22 | Size meter: watch the size beside Save to page while adding designs. | Amber from 80%, red when over 32,700 (CSS) or 32,767 (JS) |  |  |
 | D-23 | Size refusal: use many different looks on page 19 until over the limit, click Save to page. | Save refused with the 3-step fix message; page 19 CSS and JS not changed or corrupted |  |  |
 | D-24 | Dark and light appearance, and RTL studio. | Both appearances readable; studio follows the page direction |  |  |
 | D-25 | Status dot and top bar. | Shows Connected to APEX inside APEX; the page and application named correctly |  |  |

@@ -287,7 +287,7 @@
 
   // Writes a design's rules under its component selector once, with CSS nesting:
   // "body S a, body S b { … }" becomes "body S { & :is(a, b) { … } }". The page import takes at
-  // most 32,767 characters of CSS, and the selector repeated in every part of every rule was most of
+  // most 32,700 characters of CSS, and the selector repeated in every part of every rule was most of
   // it. Only consecutive rules are nested together, so the order of the rules stays the same; at-rules,
   // comments and rules for other selectors are written as they are.
   function nest(css, sel) {
@@ -389,7 +389,7 @@
       if (type === 'date' && vals.stepArrows === 'on' && c.name) steps.push(c.name);
     });
     // Components with the same design and settings share one block of rules: the page import takes
-    // at most 32,767 characters of CSS, and one copy per component runs out on a busy form.
+    // at most 32,700 characters of CSS, and one copy per component runs out on a busy form.
     // Components with the same design but different settings share one block too: the rules are
     // written once with CSS variables, and each component only sets its own variable values.
     var byDesign = {}, designOrder = [];
@@ -471,24 +471,25 @@
     return { css: (css ? BASE_CSS + (steps.length ? STEP_CSS : '') + css : '') + frames, js: css || applies ? js : url, stepJs: step };
   }
 
-  // The page import takes at most 32,767 characters of page JavaScript (found in 1.3.0). Inline CSS
-  // is held to the same limit until a live instance shows otherwise (component studio spike 1).
-  var LIMIT = 32767;
+  // Measured on APEX 26.2: page JavaScript (a CLOB) renders at 32,767 characters. Inline CSS is written
+  // into a 32,767-character buffer with a 49-character <style nonce="..."> wrapper, so at most 32,718
+  // render and 32,719 fails with ORA-06502. The CSS limit keeps an 18-character margin.
+  var CSS_LIMIT = 32700, JS_LIMIT = 32767;
   function n(x) { return String(x).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
   // '' when the merged page CSS and JavaScript fit the import, else a message with the sizes.
   function sizeError(css, js) {
-    var over = [['CSS', (css || '').length], ['JavaScript', (js || '').length]].filter(function (x) { return x[1] > LIMIT; });
+    var over = [['CSS', (css || '').length, CSS_LIMIT], ['JavaScript', (js || '').length, JS_LIMIT]].filter(function (x) { return x[1] > x[2]; });
     if (!over.length) return '';
-    return 'Not saved: the page ' + over.map(function (x) { return x[0] + ' would be ' + n(x[1]) + ' characters'; }).join(' and the ') +
-      ', and a page takes at most ' + n(LIMIT) + '. Design fewer components on this page, or move repeated designs into the theme as presets.';
+    return 'Not saved: the page ' + over.map(function (x) { return x[0] + ' would be ' + n(x[1]) + ' characters (the most is ' + n(x[2]) + ')'; }).join(' and the page ') +
+      '. Design fewer components on this page, or move repeated designs into the theme as presets.';
   }
 
-  // The fuller of the page CSS and JavaScript against the limit: { name, used, limit, level }.
-  // level: 'ok', 'warn' from 80% of the limit, 'over' above it.
+  // The fuller of the page CSS and JavaScript, by fraction of its own limit: { name, used, limit, level }.
+  // level: 'ok', 'warn' from 80% of that limit, 'over' above it.
   function sizeInfo(css, js) {
-    var a = { name: 'CSS', used: (css || '').length }, b = { name: 'JS', used: (js || '').length };
-    var w = b.used > a.used ? b : a;
-    return { name: w.name, used: w.used, limit: LIMIT, level: w.used > LIMIT ? 'over' : w.used >= LIMIT * 0.8 ? 'warn' : 'ok' };
+    var a = { name: 'CSS', used: (css || '').length, limit: CSS_LIMIT }, b = { name: 'JS', used: (js || '').length, limit: JS_LIMIT };
+    var w = b.used / b.limit > a.used / a.limit ? b : a;
+    return { name: w.name, used: w.used, limit: w.limit, level: w.used > w.limit ? 'over' : w.used >= w.limit * 0.8 ? 'warn' : 'ok' };
   }
 
   function count(text, s) { return text.split(s).length - 1; }
@@ -513,6 +514,6 @@
     return { text: text.slice(0, a) + text.slice(b) };
   }
 
-  window.VD.flutterCodegen = { generate: generate, echartsUrl: echartsUrl, needsChartRuntime: needsChartRuntime, selectorFor: selectorFor, merge: merge, sizeError: sizeError, sizeInfo: sizeInfo, LIMIT: LIMIT, START: START, END: END,
+  window.VD.flutterCodegen = { generate: generate, echartsUrl: echartsUrl, needsChartRuntime: needsChartRuntime, selectorFor: selectorFor, merge: merge, sizeError: sizeError, sizeInfo: sizeInfo, CSS_LIMIT: CSS_LIMIT, JS_LIMIT: JS_LIMIT, START: START, END: END,
     important: important, rippleJs: rippleJs, stepJs: stepJs, fontJs: fontJs, BASE_CSS: BASE_CSS };
 })();

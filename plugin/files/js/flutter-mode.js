@@ -808,7 +808,7 @@
   }
 
   // ------------------------------------------------------------ save and history
-  // The page takes at most 32,767 characters of CSS and of JavaScript. This shows how full the page is
+  // The page takes at most 32,700 characters of CSS and 32,767 of JavaScript. This shows how full the page is
   // before a save is refused. '' when nothing is open or the page code cannot be merged.
   function sizeMeterHtml() {
     if (!hasPage()) return '';

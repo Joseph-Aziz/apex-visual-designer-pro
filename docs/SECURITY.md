@@ -43,7 +43,7 @@ A user the *Designer authorization* scheme admits can write JavaScript that runs
 - **Page exports:** values written into page exports are quoted as PL/SQL literals.
 - **Preset files** are read in the browser and checked before anything is added: the format and version, every family and design against the registry, every setting key against the design, every value against the same whitelist as the settings panel, and every class name. A file with any error adds nothing. Imported presets are unsaved theme changes; they reach the server only through **Save draft** or **Push to app**, which check them again.
 - **Family files** are code. A family is added only as a file of the plug-in, by someone who can import the plug-in; the browser cannot add one.
-- **Generated CSS** is scoped to one component id (page designs) or to type and class selectors (themes). Every declaration is `!important`. A save is refused when the page CSS or JavaScript would exceed 32,767 characters.
+- **Generated CSS** is scoped to one component id (page designs) or to type and class selectors (themes). Every declaration is `!important`. A save is refused when the page CSS or JavaScript would exceed 32,700 characters (CSS) or 32,767 characters (JavaScript).
 
 ## External requests
 

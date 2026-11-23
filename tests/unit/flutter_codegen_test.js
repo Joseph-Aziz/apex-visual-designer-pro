@@ -229,7 +229,7 @@ console.log('flutter_codegen_test chart configs: OK');
 }
 console.log('flutter_codegen_test shared variables: OK');
 
-// The page import takes at most 32,767 characters of CSS: a design names its component once,
+// The page import takes at most 32,700 characters of CSS: a design names its component once,
 // as the parent of nested rules, not once in every part of every rule.
 {
   const one = G.generate(design([item('P4_ONE', 'NATIVE_TEXT_FIELD', 'v1')])).css;

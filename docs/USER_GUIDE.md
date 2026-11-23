@@ -37,7 +37,7 @@ Regions and buttons need a Static ID. When one is missing, the designer offers t
 - **Components:** the left panel switches between the page's components and a browser by category. Choose a member (for example Textarea or Popup LOV) to see its designs on its own sample, and the components of the page that are that member.
 - **Preview width:** Desktop, Tablet (768px) or Mobile (375px).
 - **Presets:** **Save as preset** asks for a name and saves the design as a named style of the application's theme, as a draft. The gallery then shows it beside the built-in designs on every page of the application; clicking it copies its design and settings onto the component. After the theme is pushed, **Theme style** can link the component to it instead. **Saved designs** in the rail lists all presets.
-- **Size limit:** a page takes at most 32,767 characters of CSS and of JavaScript. The size beside **Save to page** shows how full the page is: amber from 80%, red when over. A save over the limit is refused and the message explains the fix:
+- **Size limit:** a page takes at most 32,700 characters of CSS and 32,767 characters of JavaScript. The size beside **Save to page** shows how full the page is: amber from 80%, red when over. A save over the limit is refused and the message explains the fix:
   1. Select a component with a design you use on many items and click **Save as preset**.
   2. Push the theme in the Theme workspace.
   3. Choose the preset under **Theme style** on each item, then save the page again.
